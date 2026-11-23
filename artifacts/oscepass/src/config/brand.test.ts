@@ -5,7 +5,7 @@ describe('brand config', () => {
   it('uses the Emergix Academy name and contact number', () => {
     expect(brand.name).toBe('Emergix Academy');
     expect(brand.nameParts.join(' ')).toBe(brand.name);
-    expect(brand.phone).toBe('0563169123');
+    expect(brand.phone).toBe('+249 99 827 7725');
   });
 
   it('carries the required legal disclaimer', () => {

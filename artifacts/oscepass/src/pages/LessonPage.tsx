@@ -22,12 +22,15 @@ import { InteractiveQuiz } from '@/components/quiz/InteractiveQuiz';
 import { parseSbaQuestions } from '@/components/quiz/parseQuestions';
 import { CourseLessonSidebar, checkIsQuiz } from '@/components/quiz/CourseLessonSidebar';
 import { usePageMeta } from '@/lib/usePageMeta';
+import { ContentWatermark, PrintGuard } from '@/components/shared/ContentWatermark';
+import { useAuth } from '@/features/auth/AuthProvider';
 
 export default function LessonPage() {
   const { slug = '', lessonId = '' } = useParams<{ slug: string; lessonId: string }>();
   const lesson = useGetLesson(slug, lessonId);
   const course = useGetCourse(slug);
   usePageMeta(lesson.data?.title ?? 'Lesson', 'Course lesson.');
+  const { user } = useAuth();
   const back = <Link href={`/courses/${slug}`} className="course-back"><ArrowLeft size={15} /> Back to course</Link>;
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -237,12 +240,15 @@ export default function LessonPage() {
                 </div>
               )}
 
+              <PrintGuard />
+              <ContentWatermark userEmail={user?.email}>
               <InteractiveQuiz
                 quizTitle={title}
                 questions={parsedQuiz.questions}
                 nextLessonHref={nextLesson ? `/courses/${slug}/lessons/${nextLesson.slug || nextLesson.id}` : undefined}
                 nextLessonTitle={nextLesson?.title}
               />
+              </ContentWatermark>
 
               {/* Navigation Footer */}
               <div
@@ -439,7 +445,9 @@ export default function LessonPage() {
           )}
 
           {/* Lesson body content inside an elegant medical textbook reader card */}
+          <PrintGuard />
           {body && (
+            <ContentWatermark userEmail={user?.email}>
             <article
               className="lesson-reader-paper"
               style={{
@@ -564,6 +572,7 @@ export default function LessonPage() {
                 fontSize={readerFontSize}
               />
             </article>
+            </ContentWatermark>
           )}
 
           {/* Interactive Topic Quiz CTA Card - shown at end of theory lecture */}

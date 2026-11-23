@@ -26,7 +26,7 @@ export const brand = {
   ).replace(/\/$/, ''),
   supportEmail: '',
   address: '',
-  phone: '0563169123',
+  phone: '+249 99 827 7725',
   /** TODO(owner): add real profile URLs; empty strings are not rendered. */
   social: {
     x: '',
