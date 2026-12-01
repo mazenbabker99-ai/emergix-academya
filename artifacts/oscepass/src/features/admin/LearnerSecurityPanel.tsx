@@ -123,7 +123,7 @@ export function LearnerSecurityPanel({ userId, onFeedback }: LearnerSecurityPane
     setError('');
     setGeneratingLink(true);
     try {
-      const data = await adminRequest<{ url: string; emailed: boolean }>(
+      const data = await adminRequest<{ url: string; emailed: boolean; mailError?: string | null }>(
         `/api/admin/users/${encodeURIComponent(userId)}/reset-link`,
         {
           method: 'POST',
@@ -131,11 +131,15 @@ export function LearnerSecurityPanel({ userId, onFeedback }: LearnerSecurityPane
         },
       );
       setResetUrl(data.url);
-      onFeedback(
-        sendEmail
-          ? 'One-time reset link generated and queued to the learner’s e-mail.'
-          : 'One-time reset link generated (valid for 1 hour). Copy and send it to the learner.',
-      );
+      if (sendEmail && data.mailError) {
+        setError(`${data.mailError} You can still copy the generated 1-hour link below.`);
+      } else {
+        onFeedback(
+          data.emailed
+            ? 'One-time reset link e-mailed to the learner (valid for 1 hour).'
+            : 'One-time reset link generated (valid for 1 hour). Copy and send it to the learner.',
+        );
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not generate reset link.');
     } finally {

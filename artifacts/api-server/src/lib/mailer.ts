@@ -1,9 +1,8 @@
-import { render } from '@react-email/components';
 import { db, emailLogTable } from '@workspace/db';
 import nodemailer from 'nodemailer';
 import { Resend } from 'resend';
-import type { ReactElement } from 'react';
 import { env } from '../config/env';
+import type { EmailContent } from '../emails/templates';
 import { logger } from './logger';
 
 export interface OutboxMessage {
@@ -20,21 +19,23 @@ const outbox: OutboxMessage[] = [];
 export const getOutbox = (to?: string) =>
   to ? outbox.filter((m) => m.to.toLowerCase() === to.toLowerCase()) : [...outbox];
 
-const smtpTransporter = env.smtpConfigured
-  ? nodemailer.createTransport({
-      host: env.SMTP_HOST,
-      port: env.SMTP_PORT,
-      secure: env.SMTP_SECURE ?? env.SMTP_PORT === 465,
-      pool: true,
-      connectionTimeout: 10_000,
-      greetingTimeout: 10_000,
-      socketTimeout: 15_000,
-      auth: {
-        user: env.SMTP_USER!,
-        pass: env.SMTP_PASS!,
-      },
-    })
-  : null;
+export const isMailConfigured = () => env.smtpConfigured || Boolean(env.RESEND_API_KEY);
+
+function createSmtpTransporter() {
+  if (!env.smtpConfigured) return null;
+  return nodemailer.createTransport({
+    host: env.SMTP_HOST,
+    port: env.SMTP_PORT,
+    secure: env.SMTP_SECURE ?? env.SMTP_PORT === 465,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
+    auth: {
+      user: env.SMTP_USER!,
+      pass: env.SMTP_PASS!,
+    },
+  });
+}
 
 const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
 
@@ -72,11 +73,11 @@ async function recordEmailLog(entry: {
 export async function sendEmail(
   to: string,
   subject: string,
-  element: ReactElement,
+  content: EmailContent,
   options: SendEmailOptions = {},
 ): Promise<void> {
-  const html = await render(element);
-  const text = await render(element, { plainText: true });
+  const { html, text } = content;
+  const smtpTransporter = createSmtpTransporter();
 
   if (smtpTransporter) {
     try {
@@ -108,6 +109,8 @@ export async function sendEmail(
         error: message,
       });
       throw new Error(`SMTP delivery failed: ${message}`);
+    } finally {
+      smtpTransporter.close();
     }
   }
 
@@ -165,10 +168,10 @@ export async function sendEmail(
 export function sendEmailInBackground(
   to: string,
   subject: string,
-  element: ReactElement,
+  content: EmailContent,
   options: SendEmailOptions = {},
 ): void {
-  void sendEmail(to, subject, element, options).catch((err: unknown) => {
+  void sendEmail(to, subject, content, options).catch((err: unknown) => {
     logger.error({ err, subject }, 'failed to send e-mail');
   });
 }

@@ -10,7 +10,7 @@ import { resetPasswordMessage } from "../emails/templates";
 import { writeAudit } from "../lib/audit";
 import { sendError } from "../lib/errors";
 import { clearLockout, isLocked, normaliseEmail } from "../lib/lockout";
-import { sendEmailInBackground } from "../lib/mailer";
+import { isMailConfigured, sendEmail } from "../lib/mailer";
 import { requirePermission } from "../middlewares/rbac";
 
 const router: IRouter = Router();
@@ -202,14 +202,25 @@ router.post(
     });
 
     const resetUrl = `${resolveFrontendOrigin(req)}/reset-password?token=${encodeURIComponent(token)}`;
+    let emailed = false;
+    let mailError: string | null = null;
 
     if (parsed.data.sendEmail) {
-      sendEmailInBackground(
-        target.email,
-        `Reset your ${env.APP_NAME} password`,
-        resetPasswordMessage(target.name, resetUrl),
-        { userId: target.id, templateKey: "admin_reset_password" },
-      );
+      if (!isMailConfigured()) {
+        mailError = "E-mail transport is not configured on the server (set SMTP_USER and SMTP_PASS in Render).";
+      } else {
+        try {
+          await sendEmail(
+            target.email,
+            `Reset your ${env.APP_NAME} password`,
+            resetPasswordMessage(target.name, resetUrl),
+            { userId: target.id, templateKey: "admin_reset_password" },
+          );
+          emailed = true;
+        } catch (err) {
+          mailError = err instanceof Error ? err.message : "Failed to send reset e-mail.";
+        }
+      }
     }
 
     await writeAudit({
@@ -217,14 +228,16 @@ router.post(
       action: "admin.reset_link_created",
       entityType: "user",
       entityId: target.id,
-      after: { emailed: parsed.data.sendEmail },
+      after: { emailed, requestedEmail: parsed.data.sendEmail, mailError },
       ip: req.ip,
     });
 
     res.status(201).json({
       url: resetUrl,
       expiresAt: expiresAt.toISOString(),
-      emailed: parsed.data.sendEmail,
+      emailed,
+      mailConfigured: isMailConfigured(),
+      mailError,
     });
   },
 );
