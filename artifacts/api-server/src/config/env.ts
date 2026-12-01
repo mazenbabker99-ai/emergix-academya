@@ -28,6 +28,9 @@ const schema = z.object({
   SMTP_USER: z.email().optional().transform((v) => v?.trim()),
   /** Strips spaces automatically so pasted Gmail App Passwords (e.g. "abcd efgh ...") work directly. */
   SMTP_PASS: z.string().optional().transform((v) => v?.replace(/\s+/g, '')),
+  /** Optional HTTPS mail bridge (e.g. Google Apps Script Web App URL) for hosts that block SMTP ports. */
+  GMAIL_WEBHOOK_URL: z.url().optional(),
+  GMAIL_WEBHOOK_SECRET: z.string().optional().transform((v) => v?.trim()),
   ADMIN_EMAIL: z.email().optional().transform((value) => value?.trim().toLowerCase()),
   ADMIN_BOOTSTRAP_TOKEN: z.string().min(32).max(256).optional(),
   /** Inbox that receives contact-form messages (phase 04). Messages are always stored; without this they are not e-mailed. */
@@ -75,6 +78,7 @@ export const env = {
       ? `${raw.APP_NAME} <${raw.SMTP_USER}>`
       : raw.EMAIL_FROM,
   smtpConfigured: Boolean(raw.SMTP_USER && raw.SMTP_PASS),
+  gmailWebhookConfigured: Boolean(raw.GMAIL_WEBHOOK_URL),
   // Without a configured secret (development only) sessions reset on every restart.
   SESSION_SECRET: raw.SESSION_SECRET ?? randomBytes(32).toString('hex'),
   appOrigin: new URL(raw.APP_URL).origin,

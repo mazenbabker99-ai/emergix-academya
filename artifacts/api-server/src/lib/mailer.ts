@@ -19,7 +19,8 @@ const outbox: OutboxMessage[] = [];
 export const getOutbox = (to?: string) =>
   to ? outbox.filter((m) => m.to.toLowerCase() === to.toLowerCase()) : [...outbox];
 
-export const isMailConfigured = () => env.smtpConfigured || Boolean(env.RESEND_API_KEY);
+export const isMailConfigured = () =>
+  env.gmailWebhookConfigured || Boolean(env.RESEND_API_KEY) || env.smtpConfigured;
 
 function createSmtpTransporter() {
   if (!env.smtpConfigured) return null;
@@ -70,6 +71,45 @@ async function recordEmailLog(entry: {
   }
 }
 
+async function sendViaGmailWebhook(
+  to: string,
+  subject: string,
+  html: string,
+  text: string,
+  options: SendEmailOptions,
+): Promise<string | undefined> {
+  const response = await fetch(env.GMAIL_WEBHOOK_URL!, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(15_000),
+    body: JSON.stringify({
+      secret: env.GMAIL_WEBHOOK_SECRET ?? '',
+      to,
+      subject,
+      html,
+      text,
+      fromName: env.APP_NAME,
+      ...(options.replyTo ? { replyTo: options.replyTo } : {}),
+    }),
+  });
+
+  const rawText = await response.text();
+  let parsed: { ok?: boolean; error?: string; id?: string } | null = null;
+  try {
+    parsed = JSON.parse(rawText) as { ok?: boolean; error?: string; id?: string };
+  } catch {
+    throw new Error(
+      "Google Apps Script returned a non-JSON response. Make sure the Web App is deployed with 'Execute as: Me' and 'Who has access: Anyone'.",
+    );
+  }
+
+  if (!response.ok || !parsed?.ok) {
+    throw new Error(parsed?.error || `Google Apps Script rejected the request (HTTP ${response.status}).`);
+  }
+  return parsed.id;
+}
+
 export async function sendEmail(
   to: string,
   subject: string,
@@ -77,8 +117,66 @@ export async function sendEmail(
   options: SendEmailOptions = {},
 ): Promise<void> {
   const { html, text } = content;
-  const smtpTransporter = createSmtpTransporter();
 
+  // Prefer HTTPS-based transports first because platforms like Render Free Tier block outbound SMTP ports.
+  if (env.gmailWebhookConfigured) {
+    try {
+      const id = await sendViaGmailWebhook(to, subject, html, text, options);
+      await recordEmailLog({
+        userId: options.userId,
+        toEmail: to,
+        templateKey: options.templateKey,
+        subject,
+        providerMessageId: id,
+        status: 'sent',
+      });
+      return;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      await recordEmailLog({
+        userId: options.userId,
+        toEmail: to,
+        templateKey: options.templateKey,
+        subject,
+        status: 'failed',
+        error: message,
+      });
+      throw new Error(`Gmail webhook delivery failed: ${message}`);
+    }
+  }
+
+  if (resend) {
+    const { data, error } = await resend.emails.send({
+      from: env.EMAIL_FROM,
+      to,
+      subject,
+      html,
+      text,
+      ...(options.replyTo ? { replyTo: options.replyTo } : {}),
+    });
+    if (error) {
+      await recordEmailLog({
+        userId: options.userId,
+        toEmail: to,
+        templateKey: options.templateKey,
+        subject,
+        status: 'failed',
+        error: error.message,
+      });
+      throw new Error(`E-mail provider rejected the message: ${error.message}`);
+    }
+    await recordEmailLog({
+      userId: options.userId,
+      toEmail: to,
+      templateKey: options.templateKey,
+      subject,
+      providerMessageId: data?.id,
+      status: 'sent',
+    });
+    return;
+  }
+
+  const smtpTransporter = createSmtpTransporter();
   if (smtpTransporter) {
     try {
       const info = await smtpTransporter.sendMail({
@@ -114,37 +212,6 @@ export async function sendEmail(
     }
   }
 
-  if (resend) {
-    const { data, error } = await resend.emails.send({
-      from: env.EMAIL_FROM,
-      to,
-      subject,
-      html,
-      text,
-      ...(options.replyTo ? { replyTo: options.replyTo } : {}),
-    });
-    if (error) {
-      await recordEmailLog({
-        userId: options.userId,
-        toEmail: to,
-        templateKey: options.templateKey,
-        subject,
-        status: 'failed',
-        error: error.message,
-      });
-      throw new Error(`E-mail provider rejected the message: ${error.message}`);
-    }
-    await recordEmailLog({
-      userId: options.userId,
-      toEmail: to,
-      templateKey: options.templateKey,
-      subject,
-      providerMessageId: data?.id,
-      status: 'sent',
-    });
-    return;
-  }
-
   outbox.push({ to, subject, html, text, sentAt: new Date(), ...(options.replyTo ? { replyTo: options.replyTo } : {}) });
   await recordEmailLog({
     userId: options.userId,
@@ -157,7 +224,7 @@ export async function sendEmail(
   if (env.DEV_PRINT_EMAILS || !env.isProd) {
     logger.info(`\n[NO-MAIL-TRANSPORT] to=${to} subject="${subject}"\n${text}\n`);
   } else {
-    logger.warn({ subject }, 'Email queued to memory outbox because neither SMTP nor RESEND_API_KEY is configured');
+    logger.warn({ subject }, 'Email queued to memory outbox because no mail transport is configured');
   }
 }
 
