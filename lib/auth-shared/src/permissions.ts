@@ -12,6 +12,7 @@ export const PERMISSION_MATRIX = {
   'content:write': ['instructor', 'editor', 'admin', 'superadmin'],
   'content:publish': ['editor', 'admin', 'superadmin'],
   'users:read': ['admin', 'superadmin'],
+  'users:reset-password': ['admin', 'superadmin'],
   'users:set-role': ['superadmin'],
   'billing:manage': ['admin', 'superadmin'],
   'audit:read': ['admin', 'superadmin'],

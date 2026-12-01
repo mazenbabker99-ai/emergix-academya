@@ -1,4 +1,6 @@
 import { render } from '@react-email/components';
+import { db, emailLogTable } from '@workspace/db';
+import nodemailer from 'nodemailer';
 import { Resend } from 'resend';
 import type { ReactElement } from 'react';
 import { env } from '../config/env';
@@ -13,16 +15,58 @@ export interface OutboxMessage {
   sentAt: Date;
 }
 
-/** In-memory copy of every message when no Resend key is set (tests and local dev). */
+/** In-memory copy of every message when no mail transport is set (tests and local dev). */
 const outbox: OutboxMessage[] = [];
 export const getOutbox = (to?: string) =>
   to ? outbox.filter((m) => m.to.toLowerCase() === to.toLowerCase()) : [...outbox];
+
+const smtpTransporter = env.smtpConfigured
+  ? nodemailer.createTransport({
+      host: env.SMTP_HOST,
+      port: env.SMTP_PORT,
+      secure: env.SMTP_SECURE ?? env.SMTP_PORT === 465,
+      pool: true,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
+      auth: {
+        user: env.SMTP_USER!,
+        pass: env.SMTP_PASS!,
+      },
+    })
+  : null;
 
 const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
 
 export interface SendEmailOptions {
   /** Where replies go (e.g. the person who used the contact form). */
   replyTo?: string;
+  userId?: string;
+  templateKey?: string;
+}
+
+async function recordEmailLog(entry: {
+  userId?: string;
+  toEmail: string;
+  templateKey?: string;
+  subject: string;
+  providerMessageId?: string;
+  status: 'sent' | 'failed' | 'outbox';
+  error?: string;
+}) {
+  try {
+    await db.insert(emailLogTable).values({
+      userId: entry.userId ?? null,
+      toEmail: entry.toEmail,
+      templateKey: entry.templateKey ?? null,
+      subject: entry.subject,
+      providerMessageId: entry.providerMessageId ?? null,
+      status: entry.status,
+      error: entry.error ?? null,
+    });
+  } catch (err) {
+    logger.warn({ err, subject: entry.subject }, 'failed to record email_log entry');
+  }
 }
 
 export async function sendEmail(
@@ -33,8 +77,42 @@ export async function sendEmail(
 ): Promise<void> {
   const html = await render(element);
   const text = await render(element, { plainText: true });
+
+  if (smtpTransporter) {
+    try {
+      const info = await smtpTransporter.sendMail({
+        from: env.EMAIL_FROM,
+        to,
+        subject,
+        html,
+        text,
+        ...(options.replyTo ? { replyTo: options.replyTo } : {}),
+      });
+      await recordEmailLog({
+        userId: options.userId,
+        toEmail: to,
+        templateKey: options.templateKey,
+        subject,
+        providerMessageId: info.messageId,
+        status: 'sent',
+      });
+      return;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      await recordEmailLog({
+        userId: options.userId,
+        toEmail: to,
+        templateKey: options.templateKey,
+        subject,
+        status: 'failed',
+        error: message,
+      });
+      throw new Error(`SMTP delivery failed: ${message}`);
+    }
+  }
+
   if (resend) {
-    const { error } = await resend.emails.send({
+    const { data, error } = await resend.emails.send({
       from: env.EMAIL_FROM,
       to,
       subject,
@@ -42,20 +120,55 @@ export async function sendEmail(
       text,
       ...(options.replyTo ? { replyTo: options.replyTo } : {}),
     });
-    if (error) throw new Error(`E-mail provider rejected the message: ${error.message}`);
+    if (error) {
+      await recordEmailLog({
+        userId: options.userId,
+        toEmail: to,
+        templateKey: options.templateKey,
+        subject,
+        status: 'failed',
+        error: error.message,
+      });
+      throw new Error(`E-mail provider rejected the message: ${error.message}`);
+    }
+    await recordEmailLog({
+      userId: options.userId,
+      toEmail: to,
+      templateKey: options.templateKey,
+      subject,
+      providerMessageId: data?.id,
+      status: 'sent',
+    });
     return;
   }
+
   outbox.push({ to, subject, html, text, sentAt: new Date(), ...(options.replyTo ? { replyTo: options.replyTo } : {}) });
-  // Always log when no Resend key — lets the admin copy verification links from Replit logs
-  logger.info(`\n[NO-RESEND] to=${to} subject="${subject}"\n${text}\n`);
+  await recordEmailLog({
+    userId: options.userId,
+    toEmail: to,
+    templateKey: options.templateKey,
+    subject,
+    status: 'outbox',
+  });
+  // Log full message text only when explicitly enabled in dev/test; avoid leaking tokens in production logs.
+  if (env.DEV_PRINT_EMAILS || !env.isProd) {
+    logger.info(`\n[NO-MAIL-TRANSPORT] to=${to} subject="${subject}"\n${text}\n`);
+  } else {
+    logger.warn({ subject }, 'Email queued to memory outbox because neither SMTP nor RESEND_API_KEY is configured');
+  }
 }
 
 /**
  * Fire-and-forget: never await e-mail delivery inside auth flows, so response timing
  * does not reveal whether an account exists. Failures are logged without the recipient's content.
  */
-export function sendEmailInBackground(to: string, subject: string, element: ReactElement): void {
-  void sendEmail(to, subject, element).catch((err: unknown) => {
+export function sendEmailInBackground(
+  to: string,
+  subject: string,
+  element: ReactElement,
+  options: SendEmailOptions = {},
+): void {
+  void sendEmail(to, subject, element, options).catch((err: unknown) => {
     logger.error({ err, subject }, 'failed to send e-mail');
   });
 }

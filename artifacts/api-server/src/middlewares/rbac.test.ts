@@ -34,4 +34,14 @@ describe('rbac middleware', () => {
   it('treats an unknown role as unauthorised', () => {
     expect(run(requirePermission('admin:access'), 'root').res.status).toHaveBeenCalledWith(403);
   });
+
+  it('users:reset-password allows admin and superadmin only', () => {
+    const guard = requirePermission('users:reset-password');
+    expect(run(guard).res.status).toHaveBeenCalledWith(401);
+    expect(run(guard, 'learner').res.status).toHaveBeenCalledWith(403);
+    expect(run(guard, 'instructor').res.status).toHaveBeenCalledWith(403);
+    expect(run(guard, 'editor').res.status).toHaveBeenCalledWith(403);
+    expect(run(guard, 'admin').next).toHaveBeenCalled();
+    expect(run(guard, 'superadmin').next).toHaveBeenCalled();
+  });
 });

@@ -23,6 +23,7 @@ import {
 } from '@workspace/api-client-react';
 import { AdminLayout } from '@/components/layouts/AdminLayout';
 import { ErrorState, PageSkeleton } from '@/components/shared/DataState';
+import { LearnerSecurityPanel } from '@/features/admin/LearnerSecurityPanel';
 import { usePageMeta } from '@/lib/usePageMeta';
 
 type PlanDraft = { name: string; description: string; accessMonths: string; amount: string; currency: string; courseIds: string[]; status: 'draft' | 'published' };
@@ -162,6 +163,7 @@ export default function AdminAccess() {
             <div><strong>{grantItem.courseTitle}</strong><span>{grantItem.planName ?? 'Manual access'} · Starts {dateLabel(grantItem.startsAt)} · Ends {dateLabel(grantItem.endsAt)}</span></div>
             {grantItem.revokedAt ? <span className="grant-state">Revoked {dateLabel(grantItem.revokedAt)}</span> : <button type="button" className="revoke-button" onClick={() => void revoke(grantItem.id, grantItem.courseTitle)} disabled={revokeAccess.isPending} data-testid={`button-revoke-grant-${grantItem.id}`}>Revoke</button>}
           </div>)}</div>
+          <LearnerSecurityPanel userId={selectedUserId} onFeedback={setFeedback} />
         </div>}
       </section>
     </main>

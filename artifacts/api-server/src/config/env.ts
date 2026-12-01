@@ -19,6 +19,15 @@ const schema = z.object({
   SESSION_SECRET: z.string().min(32, 'SESSION_SECRET must be at least 32 characters').optional(),
   EMAIL_FROM: z.string().default('Emergix Academy <no-reply@emergix-academy.example>'),
   RESEND_API_KEY: z.string().optional(),
+  SMTP_HOST: z.string().default('smtp.gmail.com'),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(465),
+  SMTP_SECURE: z
+    .enum(['true', 'false', '1', '0'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true' || v === '1')),
+  SMTP_USER: z.email().optional().transform((v) => v?.trim()),
+  /** Strips spaces automatically so pasted Gmail App Passwords (e.g. "abcd efgh ...") work directly. */
+  SMTP_PASS: z.string().optional().transform((v) => v?.replace(/\s+/g, '')),
   ADMIN_EMAIL: z.email().optional().transform((value) => value?.trim().toLowerCase()),
   ADMIN_BOOTSTRAP_TOKEN: z.string().min(32).max(256).optional(),
   /** Inbox that receives contact-form messages (phase 04). Messages are always stored; without this they are not e-mailed. */
@@ -61,6 +70,11 @@ if (isProd && raw.APP_URL === 'http://localhost:5173') {
 export const env = {
   ...raw,
   isProd,
+  EMAIL_FROM:
+    raw.EMAIL_FROM === 'Emergix Academy <no-reply@emergix-academy.example>' && raw.SMTP_USER
+      ? `${raw.APP_NAME} <${raw.SMTP_USER}>`
+      : raw.EMAIL_FROM,
+  smtpConfigured: Boolean(raw.SMTP_USER && raw.SMTP_PASS),
   // Without a configured secret (development only) sessions reset on every restart.
   SESSION_SECRET: raw.SESSION_SECRET ?? randomBytes(32).toString('hex'),
   appOrigin: new URL(raw.APP_URL).origin,

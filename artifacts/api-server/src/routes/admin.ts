@@ -11,6 +11,7 @@ import adminCoursesRouter from "./admin-courses";
 import adminMediaRouter from "./admin-media";
 import adminQuestionsRouter from "./admin-questions";
 import adminImagesRouter from "./admin-images";
+import adminUsersRouter from "./admin-users";
 
 import { runAutoMigrationsAndSeeds } from "../lib/autoMigration";
 
@@ -152,5 +153,6 @@ router.use(adminCoursesRouter);
 router.use(adminMediaRouter);
 router.use(adminQuestionsRouter);
 router.use(adminImagesRouter);
+router.use(adminUsersRouter);
 
 export default router;

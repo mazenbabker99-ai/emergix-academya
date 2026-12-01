@@ -563,6 +563,23 @@
 .grant-revoked { opacity:.68; }
 .grant-empty { padding:13px 0; color:#788077; font-size:.75rem; }
 .grant-empty p { margin:0; }
+.learner-security-box { margin-top:18px; }
+.security-lockout-banner { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:8px 0 12px; padding:10px 12px; border:1px solid #e1b8ac; border-radius:8px; background:#fbf0ec; color:#8d3f2f; font-size:.75rem; font-weight:600; }
+.security-lockout-banner>div { display:flex; align-items:center; gap:8px; }
+.security-password-form { display:grid; gap:7px; margin-top:8px; }
+.security-password-form label { color:#3e5146; font-size:.74rem; font-weight:700; }
+.security-password-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.security-input-wrap { display:flex; align-items:center; flex:1 1 240px; gap:6px; min-height:40px; padding:0 6px 0 11px; border:1px solid #d9d0c1; border-radius:7px; background:#fffdf8; }
+.security-input-wrap input { width:100%; border:0; outline:none; background:transparent; color:#254236; font-size:.83rem; }
+.security-input-wrap .icon-action { width:28px; height:28px; border:0; background:transparent; }
+.security-password-row .btn-primary { background:var(--ea-forest); color:#fff; box-shadow:none; }
+.security-password-row .btn-primary:disabled { opacity:.5; cursor:not-allowed; transform:none; }
+.security-reset-link-area { margin-top:14px; padding-top:12px; border-top:1px dashed #e3dccf; display:grid; gap:10px; }
+.security-reset-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+.security-reset-actions>span { color:#66756b; font-size:.73rem; }
+.security-reset-actions>div { display:flex; flex-wrap:wrap; gap:8px; }
+.security-link-result { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.security-link-result input { flex:1 1 260px; min-height:36px; padding:6px 10px; border:1px solid #d9d0c1; border-radius:7px; background:#fffdf8; color:#254236; font:500 .74rem var(--app-font-mono); }
 .access-feedback { display:flex; align-items:center; gap:8px; margin-bottom:14px; padding:10px 12px; border:1px solid #c8d9c8; border-radius:7px; background:#eef4e9; color:#365d41; font-size:.77rem; }
 .access-feedback button { display:grid; place-items:center; margin-left:auto; padding:3px; border:0; background:transparent; color:inherit; cursor:pointer; }
 .access-error,.access-search-state { display:flex; align-items:center; gap:8px; padding:10px; color:#a3503e; font-size:.74rem; }

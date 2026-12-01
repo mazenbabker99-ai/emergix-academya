@@ -54,10 +54,12 @@ export const auth = betterAuth({
     minPasswordLength: 10,
     maxPasswordLength: 128,
     resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
-      sendEmailInBackground(user.email, `Reset your ${env.APP_NAME} password`, resetPasswordMessage(user.name, url));
+      sendEmailInBackground(user.email, `Reset your ${env.APP_NAME} password`, resetPasswordMessage(user.name, url), { userId: user.id, templateKey: 'reset_password' });
     },
     onPasswordReset: async ({ user }) => {
+      await clearLockout(user.email);
       await writeAudit({ actorId: user.id, action: 'auth.password_reset', entityType: 'user', entityId: user.id });
     },
   },
