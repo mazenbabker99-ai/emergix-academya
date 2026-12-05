@@ -27,91 +27,11 @@ import {
   Zap,
 } from 'lucide-react';
 import type { ParsedQuestion } from './parseQuestions';
-import { safeHref } from '@/lib/prose';
+import { Prose } from '@/components/shared/Prose';
 
 function ClinicalMarkdownText({ content }: { content: string }) {
   if (!content) return null;
-  const imageRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
-  const parts: React.ReactNode[] = [];
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = imageRegex.exec(content)) !== null) {
-    const textBefore = content.substring(lastIndex, match.index);
-    if (textBefore) {
-      parts.push(
-        <span key={`txt-${lastIndex}`} style={{ whiteSpace: 'pre-line' }}>
-          {textBefore}
-        </span>
-      );
-    }
-    const altText = match[1] || 'Clinical Figure';
-    const imgSrc = match[2];
-    parts.push(
-      <figure
-        key={`img-${match.index}`}
-        style={{
-          margin: '20px auto',
-          textAlign: 'center',
-          background: '#f8fafc',
-          borderRadius: 12,
-          border: '1px solid #e2e8f0',
-          padding: '14px',
-          maxWidth: '100%',
-        }}
-      >
-        <img
-          src={safeHref(imgSrc) || imgSrc}
-          alt={altText}
-          loading="lazy"
-          style={{
-            maxWidth: '100%',
-            maxHeight: '440px',
-            height: 'auto',
-            borderRadius: 8,
-            boxShadow: '0 4px 14px rgba(0,0,0,0.07)',
-            objectFit: 'contain',
-            display: 'inline-block',
-            cursor: 'zoom-in',
-          }}
-          onClick={() => {
-            const safeSrc = safeHref(imgSrc);
-            if (safeSrc) window.open(safeSrc, '_blank');
-          }}
-          title="Click to view full resolution"
-        />
-        {altText && (
-          <figcaption
-            style={{
-              fontSize: '0.85rem',
-              color: '#64748b',
-              marginTop: 10,
-              fontWeight: 650,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-            }}
-          >
-            <span>{altText}</span>
-            <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>(click image to enlarge)</span>
-          </figcaption>
-        )}
-      </figure>
-    );
-    lastIndex = match.index + match[0].length;
-  }
-
-  const remainingText = content.substring(lastIndex);
-  if (remainingText) {
-    parts.push(
-      <span key={`txt-${lastIndex}`} style={{ whiteSpace: 'pre-line' }}>
-        {remainingText}
-      </span>
-    );
-  }
-
-  return <>{parts}</>;
+  return <Prose text={content} preserveLineBreaks compact />;
 }
 
 interface InteractiveQuizProps {

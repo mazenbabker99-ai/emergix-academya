@@ -51,6 +51,21 @@ function renderInline(nodes: Inline[]) {
         );
       case 'em':
         return <em key={i}>{renderInline(node.children)}</em>;
+      case 'br':
+        return <br key={i} />;
+      case 'size': {
+        const sizeStyle =
+          node.size === 'xl'
+            ? { fontSize: '1.42em', lineHeight: 1.45, fontWeight: 750 as const }
+            : node.size === 'lg'
+              ? { fontSize: '1.22em', lineHeight: 1.55, fontWeight: 600 as const }
+              : { fontSize: '0.86em', lineHeight: 1.5, color: '#475569' };
+        return (
+          <span key={i} style={sizeStyle}>
+            {renderInline(node.children)}
+          </span>
+        );
+      }
       case 'link':
         return node.href.startsWith('/') ? (
           <Link key={i} href={node.href} style={{ color: '#0066cc', fontWeight: 650, textDecoration: 'underline' }}>
@@ -76,18 +91,22 @@ interface ProseProps {
   text: string;
   className?: string;
   fontSize?: 'normal' | 'large' | 'xlarge' | 'default';
+  preserveLineBreaks?: boolean;
+  compact?: boolean;
 }
 
 /** Renders admin-edited mini-markdown (see lib/prose.ts) with React elements only. */
-export function Prose({ text, className = '', fontSize = 'default' }: ProseProps) {
+export function Prose({ text, className = '', fontSize = 'default', preserveLineBreaks = false, compact = false }: ProseProps) {
   // Map font size prop to rem
   const bodyFontSize =
     fontSize === 'xlarge' ? '1.38rem' :
-    fontSize === 'large' ? '1.24rem' : '1.125rem';
+    fontSize === 'large' ? '1.24rem' :
+    compact ? '0.98rem' : '1.125rem';
 
   const bodyLineHeight =
     fontSize === 'xlarge' ? '1.95' :
-    fontSize === 'large' ? '1.9' : '1.85';
+    fontSize === 'large' ? '1.9' :
+    compact ? '1.68' : '1.85';
 
   return (
     <div
@@ -99,16 +118,16 @@ export function Prose({ text, className = '', fontSize = 'default' }: ProseProps
         letterSpacing: '-0.007em',
       }}
     >
-      {parseBlocks(text).map((block, i) => {
+      {parseBlocks(text, { preserveLineBreaks }).map((block, i) => {
         switch (block.type) {
           case 'h1':
             return (
               <h1
                 key={i}
                 style={{
-                  fontSize: '2rem',
+                  fontSize: compact ? '1.32rem' : '2rem',
                   fontWeight: 850,
-                  marginTop: '2.4rem',
+                  marginTop: compact ? (i === 0 ? '0.2rem' : '1.1rem') : '2.4rem',
                   marginBottom: '1.2rem',
                   color: '#0a2342',
                   letterSpacing: '-0.03em',
@@ -126,9 +145,9 @@ export function Prose({ text, className = '', fontSize = 'default' }: ProseProps
               <h2
                 key={i}
                 style={{
-                  fontSize: '1.48rem',
+                  fontSize: compact ? '1.14rem' : '1.48rem',
                   fontWeight: 800,
-                  marginTop: '2.8rem',
+                  marginTop: compact ? (i === 0 ? '0.2rem' : '1.2rem') : '2.8rem',
                   marginBottom: '1.2rem',
                   color: '#0f2b48',
                   letterSpacing: '-0.02em',
@@ -202,9 +221,9 @@ export function Prose({ text, className = '', fontSize = 'default' }: ProseProps
               <h3
                 key={i}
                 style={{
-                  fontSize: '1.22rem',
+                  fontSize: compact ? '1.04rem' : '1.22rem',
                   fontWeight: 750,
-                  marginTop: '2rem',
+                  marginTop: compact ? (i === 0 ? '0.2rem' : '1rem') : '2rem',
                   marginBottom: '0.85rem',
                   color: '#0369a1',
                   letterSpacing: '-0.015em',
@@ -262,7 +281,7 @@ export function Prose({ text, className = '', fontSize = 'default' }: ProseProps
                   fontSize: bodyFontSize,
                   lineHeight: bodyLineHeight,
                   color: '#1e293b',
-                  marginBottom: '1.35rem',
+                  marginBottom: compact ? '0.65rem' : '1.35rem',
                 }}
               >
                 {renderInline(block.inline)}
@@ -278,7 +297,7 @@ export function Prose({ text, className = '', fontSize = 'default' }: ProseProps
                   lineHeight: bodyLineHeight,
                   color: '#1e293b',
                   paddingLeft: '28px',
-                  marginBottom: '1.4rem',
+                  marginBottom: compact ? '0.75rem' : '1.4rem',
                 }}
               >
                 {block.items.map((item, j) => (

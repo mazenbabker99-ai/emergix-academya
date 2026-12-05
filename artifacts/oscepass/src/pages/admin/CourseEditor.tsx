@@ -48,6 +48,8 @@ import { Form } from '@/components/ui/form';
 import { parseSbaQuestions, serializeQuestionsToMarkdown, type ParsedQuestion } from '@/components/quiz/parseQuestions';
 import { VERIFIED_QUIZ_1_QUESTIONS } from '@/components/quiz/verifiedQuizData';
 import { ClinicalImageManager } from '@/components/admin/ClinicalImageManager';
+import { RichTextEditor } from '@/components/admin/RichTextEditor';
+import { Prose } from '@/components/shared/Prose';
 import { usePageMeta } from '@/lib/usePageMeta';
 
 type EditorKind = 'module' | 'lesson';
@@ -576,12 +578,14 @@ export default function CourseEditor() {
                         <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginBottom: 5 }}>
                           Clinical Scenario &amp; Question Stem:
                         </label>
-                        <textarea
-                          className="qa-stem-box"
+                        <RichTextEditor
                           value={q.stem}
+                          onChange={(val) => updateQuestionStem(qIndex, val)}
                           rows={3}
+                          preserveLineBreaks
+                          compactPreview
                           placeholder="Enter the clinical scenario and question stem here..."
-                          onChange={(e) => updateQuestionStem(qIndex, e.target.value)}
+                          textareaProps={{ className: 'qa-stem-box' }}
                         />
                         <ClinicalImageManager
                           text={q.stem}
@@ -635,12 +639,14 @@ export default function CourseEditor() {
                         <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#0d9488', marginBottom: 5 }}>
                           Clinical Explanation &amp; Rationale:
                         </label>
-                        <textarea
-                          className="qa-expl-box"
+                        <RichTextEditor
                           value={q.explanation}
+                          onChange={(val) => updateQuestionExplanation(qIndex, val)}
                           rows={4}
+                          preserveLineBreaks
+                          compactPreview
                           placeholder="Enter detailed clinical rationale, explanation of why this answer is correct, and exam pearls..."
-                          onChange={(e) => updateQuestionExplanation(qIndex, e.target.value)}
+                          textareaProps={{ className: 'qa-expl-box' }}
                         />
                         <ClinicalImageManager
                           text={q.explanation}
@@ -696,9 +702,9 @@ export default function CourseEditor() {
                           Correct Answer: <strong>{q.correctKey || 'Not specified'}</strong>
                         </span>
                       </div>
-                      <p style={{ fontWeight: 600, fontSize: '0.88rem', color: '#1e293b', margin: '6px 0 10px', lineHeight: 1.5 }}>
-                        {q.stem}
-                      </p>
+                      <div style={{ margin: '6px 0 10px' }}>
+                        <Prose text={q.stem} preserveLineBreaks compact />
+                      </div>
                       <ul className="quiz-preview-opt-list">
                         {(q.options || []).map((opt) => {
                           const isCorrect = opt.key.toUpperCase() === q.correctKey?.toUpperCase();
@@ -718,7 +724,7 @@ export default function CourseEditor() {
                       {q.explanation && (
                         <div className="quiz-preview-expl">
                           <strong style={{ display: 'block', color: '#0d9488', marginBottom: 4 }}>Clinical Explanation &amp; Rationale:</strong>
-                          <div style={{ whiteSpace: 'pre-line' }}>{q.explanation}</div>
+                          <Prose text={q.explanation} preserveLineBreaks compact />
                         </div>
                       )}
                     </div>
@@ -758,22 +764,19 @@ export default function CourseEditor() {
                 label="Lesson Figures &amp; Clinical Diagrams"
               />
 
-              <label className="admin-field">
-                Raw Markdown Body:
-                <textarea
+              <div className="admin-field">
+                <span>Lesson Body &amp; Formatting:</span>
+                <input type="hidden" {...lessonForm.register('body')} />
+                <RichTextEditor
+                  value={watchedBody}
+                  onChange={(newBody) => lessonForm.setValue('body', newBody, { shouldDirty: true })}
                   rows={12}
-                  {...lessonForm.register('body')}
-                  style={{
-                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-                    fontSize: '0.84rem',
-                    lineHeight: 1.6,
-                    minHeight: '220px',
-                    padding: '10px 12px',
-                  }}
-                  placeholder="Raw markdown text..."
-                  data-testid="input-lesson-body"
+                  minHeight={240}
+                  monospace
+                  placeholder="Write formatted lesson notes, headings, subheadings, lists, and clinical pearls..."
+                  textareaProps={{ 'data-testid': 'input-lesson-body' } as Record<string, string>}
                 />
-              </label>
+              </div>
 
               <div className="field-pair">
                 <label className="admin-field">

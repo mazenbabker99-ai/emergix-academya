@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSbaQuestions } from './parseQuestions';
+import { parseSbaQuestions, serializeQuestionsToMarkdown } from './parseQuestions';
 
 // ─── Fixtures ────────────────────────────────────────────────────────────────
 
@@ -350,5 +350,31 @@ describe('parseSbaQuestions — medical content integrity', () => {
       }
       expect(q.stem).not.toMatch(noisePattern);
     }
+  });
+});
+
+describe('parseSbaQuestions — preserves rich formatting on round-trip', () => {
+  it('keeps headings, line breaks, and font size tags across serialize -> parse', () => {
+    const md = serializeQuestionsToMarkdown('Formatted Quiz', [
+      {
+        id: 'q-1',
+        questionNumber: 1,
+        stem: '## Case Vignette\nLine one\n[size=lg]Key finding[/size]',
+        options: [
+          { key: 'A', text: 'Option A' },
+          { key: 'B', text: 'Option B' },
+        ],
+        correctKey: 'A',
+        explanation: '### Clinical Rationale\nLine 1\n\n[size=xl]Takeaway[/size]',
+      },
+    ]);
+    const { questions } = parseSbaQuestions(md);
+    expect(questions).toHaveLength(1);
+    expect(questions[0]!.stem).toContain('## Case Vignette');
+    expect(questions[0]!.stem).toContain('[size=lg]Key finding[/size]');
+    expect(questions[0]!.stem).toContain('\n');
+    expect(questions[0]!.explanation).toContain('### Clinical Rationale');
+    expect(questions[0]!.explanation).toContain('[size=xl]Takeaway[/size]');
+    expect(questions[0]!.explanation).toContain('\n\n');
   });
 });

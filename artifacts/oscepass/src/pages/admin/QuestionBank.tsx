@@ -17,6 +17,7 @@ import {
 } from '@workspace/api-client-react';
 import type { AdminQuestion, AdminQuestionType, QuestionInput, QuestionStatus } from '@workspace/api-client-react';
 import { AdminLayout } from '@/components/layouts/AdminLayout';
+import { RichTextEditor } from '@/components/admin/RichTextEditor';
 import { ErrorState, PageSkeleton } from '@/components/shared/DataState';
 import { Form } from '@/components/ui/form';
 import { usePageMeta } from '@/lib/usePageMeta';
@@ -373,7 +374,18 @@ export default function QuestionBank() {
               <label className="qb-field">Exam<select required value={editor.values.examId} onChange={(event) => updateValues({ examId: event.target.value, topicIds: [] })}><option value="">Select exam</option>{exams.map((exam) => <option key={exam.id} value={exam.id}>{exam.shortName || exam.name}</option>)}</select></label>
               <label className="qb-field">Question format<select value={editor.values.type ?? 'sba'} onChange={(event) => changeType(event.target.value as AdminQuestionType)}>{questionTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label>
             </div>
-            <label className="qb-field">Question stem<textarea required rows={4} value={editor.values.stem} onChange={(event) => updateValues({ stem: event.target.value })} placeholder="Write the clinical vignette and relevant findings…" /></label>
+            <div className="qb-field">
+              <span>Question stem</span>
+              <RichTextEditor
+                value={editor.values.stem}
+                onChange={(next) => updateValues({ stem: next })}
+                rows={4}
+                preserveLineBreaks
+                compactPreview
+                placeholder="Write the clinical vignette and relevant findings…"
+                textareaProps={{ required: true }}
+              />
+            </div>
             <label className="qb-field">Lead-in <span className="qb-optional">Optional</span><textarea rows={2} value={editor.values.leadIn ?? ''} onChange={(event) => updateValues({ leadIn: event.target.value })} placeholder="For example: What is the most appropriate next step?" /></label>
           </section>
 
@@ -393,7 +405,17 @@ export default function QuestionBank() {
 
           <section className="qb-form-section">
             <div className="qb-section-heading"><span>03</span><div><h3>Clinical explanation</h3><p>Make the reasoning transparent and defensible.</p></div></div>
-            <label className="qb-field">Explanation<textarea rows={4} value={editor.values.explanation ?? ''} onChange={(event) => updateValues({ explanation: event.target.value })} placeholder="Explain the clinical reasoning behind the correct answer…" /></label>
+            <div className="qb-field">
+              <span>Explanation</span>
+              <RichTextEditor
+                value={editor.values.explanation ?? ''}
+                onChange={(next) => updateValues({ explanation: next })}
+                rows={5}
+                preserveLineBreaks
+                compactPreview
+                placeholder="Explain the clinical reasoning behind the correct answer…"
+              />
+            </div>
             <label className="qb-field">Key point <span className="qb-optional">Optional</span><textarea rows={2} value={editor.values.keyPoint ?? ''} onChange={(event) => updateValues({ keyPoint: event.target.value })} placeholder="One concise takeaway for the learner" /></label>
           </section>
 

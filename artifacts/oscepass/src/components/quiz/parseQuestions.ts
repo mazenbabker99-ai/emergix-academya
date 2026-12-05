@@ -56,6 +56,17 @@ function cleanText(raw: string): string {
     .trim();
 }
 
+/** Preserves headings, line breaks, lists, and [size]/[br] tags inside structured Q&A content. */
+function cleanStructuredText(raw: string): string {
+  return raw
+    .replace(/##+\s*Question\s*\d+\s*(?:of\s*\d+)?/gi, '')
+    .replace(/^>\s*\[!NOTE\]\s*$/gim, '')
+    .replace(/^>\s*\*\*Instructions?:?\*\*[^\n]*/gim, '')
+    .replace(/^\s*Single best answer scenario[^\n]*/gim, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 // ─── Main SBA Parser ──────────────────────────────────────────────────────────
 
 /**
@@ -111,9 +122,9 @@ export function parseSbaQuestions(markdown: string): {
             options.push({ key, text });
           }
         } else if (!foundOptions) {
-          if (line) stemLines.push(line);
+          if (line || stemLines.length > 0) stemLines.push(lines[i].replace(/\r$/, '').trimEnd());
         } else {
-          if (line) explLines.push(line);
+          if (line || explLines.length > 0) explLines.push(lines[i].replace(/\r$/, '').trimEnd());
         }
       }
 
@@ -121,22 +132,23 @@ export function parseSbaQuestions(markdown: string): {
       options.sort((a, b) => a.key.charCodeAt(0) - b.key.charCodeAt(0));
 
       const explText = explLines.join('\n');
-      const stemText = stemLines.join(' ');
+      const stemText = stemLines.join('\n');
       const correctKey = detectCorrectAnswer(options, explText, stemText, part);
 
       const cleanExpl = explLines
         .filter((l) => !/^(?:\*\*)?(?:correct\s+(?:answer|option)|rcem\s+key|answer\s*(?:is|:))/i.test(l.trim()))
         .map((l) => l.replace(/^(?:\*\*)?Explanation:\s*(?:\*\*)?/i, ''))
-        .join(' ')
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n')
         .trim();
 
       questions.push({
         id: `q-${questionNumber}`,
         questionNumber,
-        stem: cleanText(stemText) || `Question ${questionNumber}`,
+        stem: cleanStructuredText(stemText) || `Question ${questionNumber}`,
         options,
         correctKey,
-        explanation: cleanExpl || explText || 'Refer to clinical guidelines and question rationale.',
+        explanation: cleanExpl || explText.trim() || 'Refer to clinical guidelines and question rationale.',
       });
     }
 

@@ -17,6 +17,10 @@ describe('parseInline', () => {
     const nodes = parseInline('a **b** *c* [d](/e) [x](javascript:void)');
     expect(nodes.map((n) => n.type)).toEqual(['text', 'bold', 'text', 'em', 'text', 'link', 'text', 'text']);
   });
+  it('parses size tags and explicit line breaks', () => {
+    const nodes = parseInline('[size=lg]**Big**[/size][br][size=sm]Small[/size]');
+    expect(nodes.map((n) => n.type)).toEqual(['size', 'br', 'size']);
+  });
 });
 
 describe('parseBlocks', () => {
@@ -35,5 +39,6 @@ describe('parseBlocks', () => {
 describe('stripMarkdown', () => {
   it('removes markup for JSON-LD', () => {
     expect(stripMarkdown('See **this** [link](/x).\n\n- item')).toBe('See this link. item');
+    expect(stripMarkdown('[size=xl]Title[/size][br]Body')).toBe('Title Body');
   });
 });

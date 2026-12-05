@@ -7,6 +7,8 @@ export type Inline =
   | { type: 'text'; text: string }
   | { type: 'bold'; children: Inline[] }
   | { type: 'em'; children: Inline[] }
+  | { type: 'size'; size: 'sm' | 'lg' | 'xl'; children: Inline[] }
+  | { type: 'br' }
   | { type: 'link'; href: string; children: Inline[] };
 
 export type Block =
@@ -26,7 +28,8 @@ export function safeHref(url: string): string | null {
   return null;
 }
 
-const TOKEN = /\*\*(.+?)\*\*|\*(.+?)\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+const TOKEN =
+  /\[size=(sm|lg|xl)\]([\s\S]+?)\[\/size\]|\[br\]|\n|\*\*(.+?)\*\*|\*(.+?)\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
 
 export function parseInline(src: string): Inline[] {
   const out: Inline[] = [];
@@ -34,11 +37,25 @@ export function parseInline(src: string): Inline[] {
   for (const match of src.matchAll(TOKEN)) {
     const index = match.index ?? 0;
     if (index > last) out.push({ type: 'text', text: src.slice(last, index) });
-    if (match[1] !== undefined) out.push({ type: 'bold', children: parseInline(match[1]) });
-    else if (match[2] !== undefined) out.push({ type: 'em', children: parseInline(match[2]) });
-    else {
-      const href = safeHref(match[4] ?? '');
-      out.push(href ? { type: 'link', href, children: parseInline(match[3] ?? '') } : { type: 'text', text: match[3] ?? '' });
+    if (match[1] !== undefined) {
+      out.push({
+        type: 'size',
+        size: match[1] as 'sm' | 'lg' | 'xl',
+        children: parseInline(match[2] ?? ''),
+      });
+    } else if (match[0] === '[br]' || match[0] === '\n') {
+      out.push({ type: 'br' });
+    } else if (match[3] !== undefined) {
+      out.push({ type: 'bold', children: parseInline(match[3]) });
+    } else if (match[4] !== undefined) {
+      out.push({ type: 'em', children: parseInline(match[4]) });
+    } else {
+      const href = safeHref(match[6] ?? '');
+      out.push(
+        href
+          ? { type: 'link', href, children: parseInline(match[5] ?? '') }
+          : { type: 'text', text: match[5] ?? '' },
+      );
     }
     last = index + match[0].length;
   }
@@ -106,7 +123,7 @@ export function beautifyClinicalMarkdown(raw: string): string {
     }
 
     // Keep markdown headings, callouts, and images intact
-    if (line.startsWith('#') || line.startsWith('> [!') || line.startsWith('> **') || line.startsWith('![')) {
+    if (line.startsWith('#') || line.startsWith('> [!') || line.startsWith('> **') || line.startsWith('![') || line.includes('[size=') || line.includes('[br]')) {
       outLines.push(line);
       continue;
     }
@@ -136,9 +153,15 @@ export function beautifyClinicalMarkdown(raw: string): string {
   return outLines.join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
-export function parseBlocks(src: string): Block[] {
+export interface ParseBlocksOptions {
+  preserveLineBreaks?: boolean;
+}
+
+export function parseBlocks(src: string, options: ParseBlocksOptions = {}): Block[] {
   if (!src) return [];
-  src = beautifyClinicalMarkdown(src);
+  if (!options.preserveLineBreaks) {
+    src = beautifyClinicalMarkdown(src);
+  }
   const blocks: Block[] = [];
   let paragraph: string[] = [];
   let list: Inline[][] | null = null;
@@ -177,7 +200,7 @@ export function parseBlocks(src: string): Block[] {
   };
 
   const flush = () => {
-    if (paragraph.length) blocks.push({ type: 'p', inline: parseInline(paragraph.join(' ')) });
+    if (paragraph.length) blocks.push({ type: 'p', inline: parseInline(paragraph.join(options.preserveLineBreaks ? '\n' : ' ')) });
     if (list) blocks.push({ type: 'ul', items: list });
     flushQuote();
     paragraph = [];
@@ -247,7 +270,7 @@ export function parseBlocks(src: string): Block[] {
       } else {
         if (list) flush();
         flushQuote();
-        paragraph.push(line);
+        paragraph.push(!options.preserveLineBreaks && /  $/.test(raw) ? line + '[br]' : line);
       }
     }
   }
@@ -258,6 +281,8 @@ export function parseBlocks(src: string): Block[] {
 /** Plain text (no markup) for JSON-LD and meta descriptions. */
 export function stripMarkdown(src: string): string {
   return src
+    .replace(/\[size=(?:sm|lg|xl)\]([\s\S]*?)\[\/size\]/g, '$1')
+    .replace(/\[br\]/g, ' ')
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\*\*(.+?)\*\*/g, '$1')

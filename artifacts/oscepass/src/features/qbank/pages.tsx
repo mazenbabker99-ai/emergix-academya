@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { AppLayout } from '@/components/layouts/AppLayout';
 import { ErrorState, PageSkeleton } from '@/components/shared/DataState';
+import { Prose } from '@/components/shared/Prose';
 import { usePageMeta } from '@/lib/usePageMeta';
 
 function Workspace({ children }: { children: ReactNode }) {
@@ -278,12 +279,12 @@ export function QbankSession() {
       <article className="study-panel">
         <div className="study-eyebrow">Single best answer</div>
         {question.leadIn && <p style={{ fontWeight: 700, margin: '20px 0 0' }}>{question.leadIn}</p>}
-        <div className="study-question-stem">{question.stem}</div>
+        <div className="study-question-stem"><Prose text={question.stem} preserveLineBreaks compact /></div>
         <fieldset role="radiogroup" style={{ border: 0, padding: 0, margin: 0 }}>
           <legend className="study-label">Select one answer</legend>
           {question.options.map((option, index) => <button type="button" role="radio" aria-checked={selected === option.id} className="study-option" key={option.id} onClick={() => choose(option.id)} disabled={completed || submitAnswer.isPending} data-testid={`button-option-${option.id}`}><span className="study-option-key">{index + 1}</span><span>{option.text}</span></button>)}
         </fieldset>
-        {detail.session.mode === 'tutor' && feedback && <div className="study-answer-rationale" style={{ marginTop: 17 }}><strong>Teaching point</strong><p>{feedback.explanation}</p>{feedback.keyPoint && <p><strong>Key point:</strong> {feedback.keyPoint}</p>}</div>}
+        {detail.session.mode === 'tutor' && feedback && <div className="study-answer-rationale" style={{ marginTop: 17 }}><strong>Teaching point</strong><Prose text={feedback.explanation} preserveLineBreaks compact />{feedback.keyPoint && <p><strong>Key point:</strong> {feedback.keyPoint}</p>}</div>}
         <div className="study-question-controls">
           <button className="study-btn" type="button" onClick={() => setPosition(Math.max(0, position - 1))} disabled={position === 0}><ChevronLeft size={16} /> Previous</button>
           <span className="study-save-state">Use keys 1–5 to select, ← → to move</span>
@@ -312,8 +313,8 @@ function ResultItem({ item, index }: { item: QuizItem; index: number }) {
   const correctIds = feedback?.correctOptionIds ?? [];
   return <article className="study-review-item" data-testid={`review-question-${item.sessionQuestionId}`}>
     <div className="study-session-meta"><span>Question {index + 1}</span><span className={`study-pill ${item.answer?.isCorrect ? '' : 'study-pill-warm'}`}>{item.answer?.isCorrect ? 'Correct' : 'Review'}</span></div>
-    <h3>{item.question.stem}</h3><p>Your answer: {chosenLabel}{item.answer?.isCorrect === undefined ? '' : item.answer.isCorrect ? ' · Correct' : ' · Incorrect'}</p>
-    {feedback && <div className="study-answer-rationale"><strong>Explanation</strong><p>{feedback.explanation}</p>{item.question.options.map((option) => {
+    <div style={{ margin: '10px 0' }}><Prose text={item.question.stem} preserveLineBreaks compact /></div><p>Your answer: {chosenLabel}{item.answer?.isCorrect === undefined ? '' : item.answer.isCorrect ? ' · Correct' : ' · Incorrect'}</p>
+    {feedback && <div className="study-answer-rationale"><strong>Explanation</strong><Prose text={feedback.explanation} preserveLineBreaks compact />{item.question.options.map((option) => {
       const optionFeedback = feedback.options.find((entry) => entry.optionId === option.id);
       return <p key={option.id}><strong>{option.label}. {option.text}</strong>{correctIds.includes(option.id) ? ' — Correct answer.' : ''} {optionFeedback?.rationale}</p>;
     })}{feedback.keyPoint && <p><strong>Key point:</strong> {feedback.keyPoint}</p>}{feedback.references?.map((reference) => <p key={reference.title}>{reference.url ? <a href={reference.url} target="_blank" rel="noreferrer">{reference.title}</a> : reference.title}</p>)}</div>}
